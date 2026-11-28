@@ -1,0 +1,654 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>カウンターショット 〜はんげきのタイミング〜</title>
+<link rel="icon" href="data:,">
+<style>
+:root{
+  --bg:#0B1026;--hero:#FF8A3D;--foe:#B44DFF;--warn:#FF3B30;--ok:#FFD23F;--ink:#EAF2FF;
+  --font:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI",Meiryo,system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:var(--font)}
+body{display:grid;place-items:center;min-height:100vh;min-height:100dvh;overflow:hidden;
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.frame{position:relative;width:min(100vw,480px,calc(100vh*0.6));width:min(100vw,480px,calc(100dvh*0.6));
+  aspect-ratio:480/800;container-type:inline-size;display:grid;grid-template-rows:auto minmax(0,1fr) auto;
+  overflow:hidden;background:var(--bg);box-shadow:0 0 0 1px rgba(234,242,255,.08)}
+.hud{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:2cqw;
+  padding:max(env(safe-area-inset-top),1.6cqw) 3.5cqw 1.6cqw;font-size:clamp(12px,3.6cqw,17px);font-weight:700}
+.hud .round{justify-self:start;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:clip}
+.hud .score{font-size:clamp(17px,5.6cqw,27px);font-weight:800;font-variant-numeric:tabular-nums}
+.hud .right{justify-self:end;display:flex;align-items:center;gap:1.5cqw}
+.hearts{color:var(--warn);font-size:clamp(15px,4.6cqw,22px);letter-spacing:.08em}
+.hearts .off{color:rgba(234,242,255,.22)}
+.mute{width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:50%;
+  background:transparent;color:var(--ink);cursor:pointer;padding:0}
+.mute svg{width:22px;height:22px}
+.mute[aria-pressed="true"] .wave{display:none}
+.mute[aria-pressed="false"] .slash{display:none}
+.stage{position:relative;min-height:0;cursor:pointer}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.pad{display:flex;gap:3cqw;padding:2.5cqw 4cqw max(env(safe-area-inset-bottom),4cqw)}
+.act{min-height:72px;height:max(72px,17cqw);border-radius:4cqw;cursor:pointer;white-space:nowrap;padding:0 2cqw;
+  font:800 clamp(20px,6.4cqw,30px)/1 var(--font);letter-spacing:.06em;touch-action:none;
+  transition:transform .06s,background-color .12s,box-shadow .12s}
+.act:active{transform:translateY(2px)}
+.act.counter{flex:1.6;border:0;background:var(--hero);color:var(--bg)}
+.act.counter.hot{box-shadow:0 0 0 4px var(--warn)}
+.act.shoot{flex:1;background:transparent;color:var(--ok);border:2px solid rgba(255,210,63,.45)}
+.act.shoot.ready{background:var(--ok);color:var(--bg);border-color:var(--ok)}
+.act small{display:block;margin-top:.9cqw;font-size:clamp(12px,2.8cqw,13px);font-weight:700;letter-spacing:0;opacity:.75;white-space:nowrap}
+button:focus-visible{outline:3px solid var(--ok);outline-offset:3px}
+.screen{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;justify-content:safe center;overflow-y:auto;
+  gap:3.2cqw;padding:8cqw 7cqw;text-align:center;background:rgba(11,16,38,.86)}
+.screen[hidden]{display:none}
+.screen h1{margin:0;font-size:clamp(26px,9.4cqw,46px);font-weight:800;line-height:1.15}
+.screen .sub{margin:0;color:var(--ok);font-weight:800;font-size:clamp(14px,4.6cqw,22px)}
+.how{margin:2cqw 0 1cqw;font-size:clamp(12px,3.8cqw,18px);line-height:1.75;font-weight:600}
+.how em{font-style:normal;color:var(--hero);font-weight:800}
+.cta{min-width:58%;min-height:56px;height:max(56px,14cqw);border:0;border-radius:4cqw;background:var(--hero);color:var(--bg);white-space:nowrap;padding:0 4cqw;
+  font:800 clamp(18px,6cqw,28px)/1 var(--font);cursor:pointer;letter-spacing:.06em}
+.result .label{margin:0;font-weight:800;font-size:clamp(14px,4.4cqw,20px);opacity:.85}
+.rank{margin:0;font-size:clamp(72px,30cqw,150px);font-weight:800;line-height:1;color:var(--ok)}
+.rank.low{color:var(--ink)}
+.stats{display:grid;grid-template-columns:auto auto;gap:1cqw 5cqw;margin:0;font-size:clamp(14px,4.4cqw,20px)}
+.stats dt{text-align:left;opacity:.75}
+.stats dd{margin:0;text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+.rounds{display:flex;gap:2.4cqw;margin:1cqw 0 2cqw;padding:0;list-style:none;font-size:clamp(12px,3.4cqw,16px);font-weight:800}
+.rounds li{display:flex;flex-direction:column;gap:.6cqw;align-items:center}
+.rounds .r{opacity:.6;font-weight:700}
+.rounds .ko{color:var(--ok)}
+.rounds .miss{color:var(--warn)}
+.rounds .none{opacity:.5}
+.flash{position:absolute;inset:0;z-index:4;background:#fff;opacity:0;pointer-events:none}
+.flash.on{animation:flash .34s ease-out}
+@keyframes flash{0%{opacity:1}100%{opacity:0}}
+.frame.shake{animation:shake .32s linear}
+@keyframes shake{0%,100%{transform:none}20%{transform:translate(-2.4cqw,1cqw)}40%{transform:translate(2cqw,-1cqw)}60%{transform:translate(-1.4cqw,.6cqw)}80%{transform:translate(1cqw,0)}}
+@media (prefers-reduced-motion:reduce){.flash.on,.frame.shake{animation:none}.act{transition:none}}
+@media (max-height:360px){.rank{font-size:56px}.screen{gap:1.6cqw}}
+</style>
+</head>
+<body>
+<main class="frame" id="frame">
+  <header class="hud">
+    <div class="round" id="hudRound">ラウンド -/5</div>
+    <div class="score" id="hudScore" aria-live="polite">0</div>
+    <div class="right">
+      <div class="hearts" id="hudHearts" aria-label="ハート3"></div>
+      <button class="mute" id="mute" type="button" aria-pressed="false" aria-label="効果音をミュート">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/>
+          <path class="wave" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>
+          <path class="slash" d="M16 9l6 6M22 9l-6 6"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+  <div class="stage" id="stage"><canvas id="cv" aria-label="ゲーム画面" role="img"></canvas></div>
+  <footer class="pad">
+    <button class="act counter" id="btnCounter" type="button">はんげき<small>スペース / タップ</small></button>
+    <button class="act shoot" id="btnShoot" type="button">うつ<small>ひるんだら</small></button>
+  </footer>
+  <div class="flash" id="flash"></div>
+
+  <section class="screen" id="title">
+    <h1>カウンターショット</h1>
+    <p class="sub">〜はんげきのタイミング〜</p>
+    <p class="how">赤い「!」が光ったら <em>はんげき</em>。はんげきは合図が出てから。<br>ひるんだら すかさず <em>うつ</em>。<br>スペースキー・画面タップ・下のボタンで操作。</p>
+    <button class="cta" id="btnStart" type="button">はじめる</button>
+  </section>
+
+  <section class="screen result" id="result" hidden>
+    <p class="label" id="resHead">けっか</p>
+    <p class="rank" id="resRank">A</p>
+    <dl class="stats">
+      <dt>スコア</dt><dd id="resScore">0</dd>
+      <dt>KO数</dt><dd id="resKo">0</dd>
+      <dt>受けたダメージ</dt><dd id="resDmg">0</dd>
+    </dl>
+    <ol class="rounds" id="resRounds"></ol>
+    <button class="cta" id="btnAgain" type="button">もういちど</button>
+  </section>
+</main>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const C = {bg:'#0B1026', hero:'#FF8A3D', foe:'#B44DFF', warn:'#FF3B30', ok:'#FFD23F', ink:'#EAF2FF'};
+const FONT = '"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI",Meiryo,system-ui,sans-serif';
+const WINDOWS = [400, 350, 300, 250, 200];
+const APPROACH = 1200, STUN = 1200, CHARGE = 380, START_GUARD = 250;
+const DEMO = new URLSearchParams(location.search).has('demo');
+const DEMO_PLAN = ['ko', 'ko', 'late', 'ko', 'ko'];
+const DEMO_WAIT = [800, 700, 900, 650, 750];
+const mq = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : {matches:false};
+const reduced = () => mq.matches;
+const TAU = Math.PI * 2;
+
+const frameEl = $('frame'), stage = $('stage'), canvas = $('cv'), ctx = canvas.getContext('2d');
+const titleEl = $('title'), resultEl = $('result'), flashEl = $('flash');
+const btnCounter = $('btnCounter'), btnShoot = $('btnShoot'), btnStart = $('btnStart'), btnAgain = $('btnAgain'), btnMute = $('mute');
+
+window.__demoEvents = [];
+const G = {state:'title', demo:false, round:0, score:0, kos:0, damage:0, hearts:3,
+  rounds:[null,null,null,null,null], phase:'idle', phaseAt:0, label:'', t0:0, msg:null, shotAt:-1e9, winMs:0, rank:'', resultAt:0};
+
+/* ---------- timers: phase timers and demo timers are tracked and always cleared ---------- */
+const phaseTimers = new Set(), demoTimers = new Set();
+function after(ms, fn, set = phaseTimers) {
+  const id = setTimeout(() => { set.delete(id); fn(); }, ms);
+  set.add(id); return id;
+}
+function clearSet(set) { set.forEach(clearTimeout); set.clear(); }
+function clearAll() { clearSet(phaseTimers); clearSet(demoTimers); }
+
+function log(type, extra) {
+  if (!G.demo) return;
+  window.__demoEvents.push(Object.assign({type, round:G.round + 1, t:+((performance.now() - G.t0) / 1000).toFixed(3)}, extra || {}));
+}
+function rankOf() {
+  if (G.score >= 500 && G.damage === 0) return 'S';
+  if (G.score >= 400) return 'A';
+  if (G.score >= 300) return 'B';
+  return 'C';
+}
+function publish() {
+  window.__counter = {state:G.state, score:G.score, rank:G.state === 'result' ? G.rank : '',
+    kos:G.kos, damage:G.damage, hearts:G.hearts, rounds:G.rounds.slice(), round:G.round + 1, phase:G.phase};
+  $('hudRound').textContent = 'ラウンド ' + (G.state === 'title' ? '-' : G.round + 1) + '/5';
+  $('hudScore').textContent = G.score;
+  const h = $('hudHearts'); h.setAttribute('aria-label', 'ハート' + G.hearts);
+  h.innerHTML = [0,1,2].map(i => i < G.hearts ? '<span>♥</span>' : '<span class="off">♥</span>').join('');
+  btnShoot.classList.toggle('ready', G.phase === 'stun');
+  btnCounter.classList.toggle('hot', G.phase === 'signal');
+}
+function setPhase(p) { G.phase = p; G.phaseAt = performance.now(); publish(); }
+function showMsg(text, color) { G.msg = {text, color, at:performance.now()}; }
+
+/* ---------- audio (oscillators only) ---------- */
+let AC = null, muted = false;
+function ac() {
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; } }
+  if (AC && AC.state === 'suspended') { const p = AC.resume(); if (p && p.catch) p.catch(() => {}); }
+  return AC;
+}
+function tone(freq, dur, type, vol, when, slideTo) {
+  if (muted || G.demo) return;   // デモは録画用に音声を別合成するため、ページ内音声を作らない
+  const a = ac(); if (!a) return;
+  try {
+    const t = a.currentTime + (when || 0);
+    const o = a.createOscillator(), g = a.createGain();
+    o.type = type || 'square';
+    o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol || 0.12, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(a.destination);
+    o.start(t); o.stop(t + dur + 0.03);
+  } catch (e) { /* ignore audio errors */ }
+}
+const sfx = {
+  pi()    { tone(1760, .09, 'square', .1); },
+  zah()   { tone(2400, .13, 'sawtooth', .13, 0, 160); tone(1200, .1, 'square', .05, .01, 90); },
+  don()   { tone(170, .24, 'sine', .32, 0, 42); tone(95, .16, 'square', .07, 0, 40); },
+  chime() { [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, .28, 'triangle', .12, i * .08)); },
+  bu()    { tone(140, .3, 'sawtooth', .15, 0, 70); tone(70, .3, 'square', .06); },
+  fanfare(){ [[523,0],[659,.12],[784,.24],[1047,.4]].forEach(([f, w]) => tone(f, .22, 'square', .08, w));
+             [1047, 1319, 1568].forEach(f => tone(f, .7, 'triangle', .07, .62)); }
+};
+
+/* ---------- game flow ---------- */
+function startGame(demo) {
+  clearAll();
+  Object.assign(G, {state:'playing', demo:!!demo, round:0, score:0, kos:0, damage:0, hearts:3,
+    rounds:[null,null,null,null,null], label:'', msg:null, shotAt:-1e9, rank:''});
+  window.__demoEvents = [];
+  G.t0 = performance.now();
+  titleEl.hidden = true; resultEl.hidden = true;
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  log('start');
+  startRound(0);
+}
+function startRound(i) {
+  clearAll();
+  G.round = i; G.label = ''; G.winMs = WINDOWS[i];
+  if (document.hidden && !G.demo) {           // 裏タブで次のラウンドに入らない
+    paused = true;
+    setPhase('wait');
+    showMsg('ちょっと休憩', C.ink);
+    return;
+  }
+  setPhase('approach');
+  showMsg('ラウンド ' + (i + 1), C.ink);
+  after(APPROACH, () => {
+    setPhase('wait');
+    const d = G.demo ? DEMO_WAIT[i] : 500 + Math.random() * 1100;
+    after(d, signal);
+  });
+}
+function signal() {
+  setPhase('signal');
+  G.signalAt = performance.now();
+  log('signal', {windowMs:G.winMs});
+  sfx.pi();
+  after(G.winMs, () => charge(''));            // window expiry: cleared on success
+  if (G.demo) {
+    const plan = DEMO_PLAN[G.round];
+    const at = plan === 'late' ? G.winMs + 120 : Math.round(G.winMs * 0.4);
+    after(at, doCounter, demoTimers);
+  }
+}
+/* shared judgement: called by buttons, Space, tap and demo timers.
+   t は入力の発生時刻（performance.now と同じ時計）。期限ちょうどは成功。 */
+function doCounter(t) {
+  if (G.state !== 'playing') return;
+  let at = (typeof t === 'number' && isFinite(t)) ? t : performance.now();
+  if (Math.abs(at - performance.now()) > 1000) at = performance.now(); // 旧WebKitのエポック時刻対策
+  const inWindow = at >= G.signalAt && at - G.signalAt <= G.winMs;
+  const p = G.phase;
+  if (p === 'approach' || p === 'wait') {
+    log('counter', {result:'early'});
+    charge('はやすぎ');
+  } else if (p === 'signal') {
+    if (!inWindow) {
+      if (at < G.signalAt) { log('counter', {result:'early'}); charge('はやすぎ'); }
+      else { log('counter', {result:'late'}); charge('おそすぎ'); }
+      return;
+    }
+    clearSet(phaseTimers);                       // kill the window-expiry timer
+    log('counter', {result:'success'});
+    success();
+  } else if (p === 'charge' && !G.label) {
+    if (inWindow) {                              // 期限内の入力が遅れて届いた場合
+      clearSet(phaseTimers);                     // kill the hit timer
+      log('counter', {result:'success'});
+      success();
+      return;
+    }
+    G.label = 'おそすぎ';
+    log('counter', {result:'late'});
+    showMsg('おそすぎ！', C.warn);
+  }
+}
+function charge(label) {
+  clearSet(phaseTimers);
+  G.label = label;
+  if (label) showMsg(label + '！', C.warn);
+  setPhase('charge');
+  after(CHARGE, hit);
+}
+function hit() {
+  G.hearts = Math.max(0, G.hearts - 1);
+  G.damage++;
+  G.rounds[G.round] = 'ミス';
+  if (!G.label) showMsg('まにあわない！', C.warn);
+  log('damage', {hearts:G.hearts, reason:G.label === 'はやすぎ' ? 'early' : G.label === 'おそすぎ' ? 'late' : 'none'});
+  sfx.bu(); shake();
+  setPhase('hurt');
+  after(900, G.hearts <= 0 ? gameOver : endRound);
+}
+function success() {
+  sfx.zah(); flash();
+  showMsg('カウンター！', C.ok);
+  setPhase('stun');
+  after(STUN, recover);
+  if (G.demo && DEMO_PLAN[G.round] === 'ko') after(350, doShoot, demoTimers);
+}
+function doShoot() {
+  if (G.state !== 'playing' || G.phase !== 'stun') return;
+  clearSet(phaseTimers);
+  G.shotAt = performance.now();
+  log('shot');
+  sfx.don();
+  G.score += 100; G.kos++; G.rounds[G.round] = 'KO';
+  setPhase('ko');
+  log('ko', {score:G.score});
+  showMsg('KO！ +100', C.ok);
+  after(180, sfx.chime);
+  after(1000, endRound);
+}
+function recover() {
+  G.rounds[G.round] = 'ミス';
+  showMsg('にげられた…', C.ink);
+  setPhase('recover');
+  after(900, endRound);
+}
+function endRound() {
+  log('roundEnd', {result:G.rounds[G.round]});
+  if (G.round < 4) startRound(G.round + 1); else finish();
+}
+function gameOver() {
+  log('roundEnd', {result:G.rounds[G.round]});
+  log('gameOver');
+  finish();
+}
+function finish() {
+  clearAll();
+  for (let i = 0; i < 5; i++) if (!G.rounds[i]) G.rounds[i] = '—';
+  G.state = 'result'; G.rank = rankOf(); G.resultAt = performance.now();
+  setPhase('done');
+  log('result', {score:G.score, kos:G.kos, damage:G.damage, rank:G.rank});
+  if (G.hearts <= 0) sfx.bu(); else sfx.fanfare();
+  showResult();
+}
+function showResult() {
+  $('resHead').textContent = G.hearts <= 0 ? 'ゲームオーバー' : 'けっか';
+  const r = $('resRank'); r.textContent = G.rank; r.classList.toggle('low', G.rank === 'B' || G.rank === 'C');
+  $('resScore').textContent = G.score + '点';
+  $('resKo').textContent = G.kos;
+  $('resDmg').textContent = G.damage;
+  $('resRounds').innerHTML = G.rounds.map((v, i) =>
+    '<li><span class="r">R' + (i + 1) + '</span><span class="' + (v === 'KO' ? 'ko' : v === 'ミス' ? 'miss' : 'none') + '">' + v + '</span></li>').join('');
+  resultEl.hidden = false;
+  btnAgain.focus({preventScroll:true});
+}
+function backToTitle() {
+  if (performance.now() - G.resultAt < 600) return;
+  clearAll();
+  Object.assign(G, {state:'title', demo:false, round:0, score:0, kos:0, damage:0, hearts:3, rounds:[null,null,null,null,null], msg:null});
+  setPhase('idle');
+  resultEl.hidden = true; titleEl.hidden = false;
+  btnStart.focus({preventScroll:true});
+}
+function flash() {
+  if (reduced()) return;
+  flashEl.classList.remove('on'); void flashEl.offsetWidth; flashEl.classList.add('on');
+}
+function shake() {
+  if (reduced()) return;
+  frameEl.classList.remove('shake'); void frameEl.offsetWidth; frameEl.classList.add('shake');
+}
+
+/* ---------- input ---------- */
+function userAct(kind, t) {
+  if (G.state !== 'playing' || G.demo) return;
+  if (G.phase === 'approach' && performance.now() - G.phaseAt < START_GUARD) return; // mash guard at round start
+  if (kind === 'shoot') { doShoot(); return; }
+  if (kind === 'counter') { if (G.phase !== 'stun') doCounter(t); return; }
+  if (G.phase === 'stun') doShoot(); else doCounter(t);          // context: tap / Space
+}
+function guardEnterRepeat(btn) {
+  btn.addEventListener('keydown', e => { if (e.key === 'Enter' && e.repeat) e.preventDefault(); });
+}
+function bindAction(btn, kind) {
+  guardEnterRepeat(btn);
+  btn.addEventListener('pointerdown', e => {
+    if (!e.isPrimary || e.button > 0) return;
+    e.preventDefault(); e.stopPropagation(); ac(); userAct(kind, e.timeStamp);
+  });
+  btn.addEventListener('click', e => { if (e.detail === 0) userAct(kind, e.timeStamp); }); // keyboard Enter only
+  btn.addEventListener('contextmenu', e => e.preventDefault());
+}
+bindAction(btnCounter, 'counter');
+bindAction(btnShoot, 'shoot');
+stage.addEventListener('pointerdown', e => {
+  if (!e.isPrimary || e.button > 0) return;
+  e.preventDefault(); ac(); userAct('ctx', e.timeStamp);
+});
+stage.addEventListener('contextmenu', e => e.preventDefault());
+guardEnterRepeat(btnStart); guardEnterRepeat(btnAgain); guardEnterRepeat(btnMute);
+btnStart.addEventListener('click', () => { ac(); startGame(false); });
+btnAgain.addEventListener('click', backToTitle);
+btnMute.addEventListener('click', () => {
+  muted = !muted; btnMute.setAttribute('aria-pressed', String(muted));
+  btnMute.setAttribute('aria-label', muted ? '効果音をオンにする' : '効果音をミュート');
+});
+let spaceDown = false;
+const isSpace = e => e.code === 'Space' || e.key === ' ';
+addEventListener('keydown', e => {
+  if (!isSpace(e)) return;
+  if (e.repeat) { e.preventDefault(); return; }
+  if (G.state === 'playing') {
+    e.preventDefault();
+    if (spaceDown) return;
+    spaceDown = true; ac(); userAct('ctx', e.timeStamp);
+    return;
+  }
+  const el = document.activeElement;
+  if (el && el.tagName === 'BUTTON') return;      // let the focused button handle it
+  e.preventDefault();
+  ac(); spaceDown = true;
+  if (G.state === 'title') startGame(false); else if (G.state === 'result') backToTitle();
+});
+addEventListener('keyup', e => { if (isSpace(e)) { spaceDown = false; if (G.state === 'playing') e.preventDefault(); } });
+addEventListener('blur', () => { spaceDown = false; });
+
+/* タブを裏に回したら判定前のラウンドを中断し、戻ってきたらそのラウンドをやり直す
+   （デモ中は録画タイムラインを守るため対象外。決着済みフェーズはそのまま進ませる） */
+let paused = false;
+document.addEventListener('visibilitychange', () => {
+  if (G.demo) return;
+  if (document.hidden && G.state === 'playing' && !paused &&
+      ['approach', 'wait', 'signal', 'charge'].includes(G.phase)) {
+    paused = true;
+    clearAll();
+    showMsg('ちょっと休憩', C.ink);
+    publish();
+  } else if (!document.hidden && paused) {
+    paused = false;
+    startRound(G.round);
+  }
+});
+
+/* ---------- rendering ---------- */
+let W = 1, H = 1;
+function resize() {
+  const r = stage.getBoundingClientRect();
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  W = Math.max(1, r.width); H = Math.max(1, r.height);
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+if (window.ResizeObserver) new ResizeObserver(resize).observe(stage); else addEventListener('resize', resize);
+resize();
+
+const clamp = v => Math.max(0, Math.min(1, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = t => 1 - Math.pow(1 - t, 3);
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const dust = Array.from({length:26}, () => ({x:rnd(), y:rnd() * .8, r:.6 + rnd() * 1.4, p:rnd() * TAU}));
+const ceil = Array.from({length:11}, (_, i) => ({x:i / 10, d:.04 + rnd() * .09}));
+const floorJag = Array.from({length:9}, (_, i) => ({x:i / 8, d:rnd() * .025}));
+
+function drawCave(now) {
+  const fy = H * .86;
+  ctx.fillStyle = 'rgba(234,242,255,.045)';
+  ctx.beginPath(); ctx.moveTo(0, 0);
+  ceil.forEach((c, i) => { ctx.lineTo(c.x * W, (i % 2 ? c.d : c.d * .4) * H); });
+  ctx.lineTo(W, 0); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(234,242,255,.06)';
+  ctx.beginPath(); ctx.moveTo(0, H);
+  floorJag.forEach(f => ctx.lineTo(f.x * W, fy - f.d * H));
+  ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+  for (const d of dust) {
+    const a = reduced() ? .25 : .15 + .15 * Math.sin(now / 900 + d.p);
+    ctx.fillStyle = 'rgba(234,242,255,' + a.toFixed(3) + ')';
+    ctx.beginPath(); ctx.arc(d.x * W, d.y * H, d.r, 0, TAU); ctx.fill();
+  }
+}
+
+function rabiPos() { const r = W * .075; return {x:W * .17, y:H * .86 - r * 1.05, r}; }
+
+function enemyPose(now) {
+  const el = now - G.phaseAt, hx = W * .6, hy = H * .44;
+  const bob = reduced() ? 0 : Math.sin(now / 420) * H * .008;
+  const e = {x:hx, y:hy + bob, s:1, rot:0, a:1, eye:'normal', glow:0, vis:true, squash:1};
+  const rb = rabiPos();
+  switch (G.phase) {
+    case 'approach': { const p = ease(clamp(el / APPROACH)); e.x = lerp(W * 1.5, hx, p); e.s = lerp(.55, 1, p); break; }
+    case 'wait': e.eye = 'glare'; break;
+    case 'signal': e.eye = 'alert'; e.glow = 1; e.x = hx + W * .03; e.squash = .94; break;
+    case 'charge': { const p = clamp(el / CHARGE); e.eye = 'alert'; e.glow = .6;
+      e.x = lerp(hx + W * .03, rb.x + W * .2, p * p); e.y = lerp(hy, rb.y - W * .06, p * p); e.squash = 1.06; break; }
+    case 'hurt': { const p = ease(clamp(el / 650)); e.eye = 'glare';
+      e.x = lerp(rb.x + W * .22, hx, p); e.y = lerp(rb.y - W * .06, hy, p) + bob; break; }
+    case 'stun': e.eye = 'dizzy'; e.x = hx + W * .04; e.rot = reduced() ? 0 : Math.sin(el / 70) * .14; break;
+    case 'ko': { const p = clamp(el / 700); e.eye = 'dizzy'; e.x = hx + W * .04; e.s = 1 - .6 * p; e.a = 1 - p; e.rot = reduced() ? 0 : p * 2.4; break; }
+    case 'recover': { const p = ease(clamp((el - 250) / 650)); e.eye = 'glare'; e.x = lerp(hx + W * .04, W * 1.55, p); break; }
+    default: break;
+  }
+  return e;
+}
+
+function drawGoron(e, now) {
+  const R = Math.min(W * .24, H * .19) * e.s;
+  ctx.save();
+  ctx.globalAlpha = e.a;
+  ctx.translate(e.x, e.y); ctx.rotate(e.rot); ctx.scale(1 / e.squash, e.squash);
+  if (e.glow) {
+    const pulse = reduced() ? .3 : .22 + .18 * Math.abs(Math.sin(now / 45));
+    ctx.fillStyle = 'rgba(255,59,48,' + (pulse * e.glow).toFixed(3) + ')';
+    ctx.beginPath(); ctx.arc(0, 0, R * 1.55, 0, TAU); ctx.fill();
+  }
+  const n = 13;
+  ctx.beginPath();
+  for (let i = 0; i < n * 2; i++) {
+    const ang = i / (n * 2) * TAU - TAU / 4, rr = i % 2 ? R * .9 : R * 1.24;
+    ctx.lineTo(Math.cos(ang) * rr, Math.sin(ang) * rr);
+  }
+  ctx.closePath(); ctx.fillStyle = C.foe; ctx.fill();
+  ctx.fillStyle = 'rgba(11,16,38,.38)'; ctx.fill();
+  ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.fillStyle = C.foe; ctx.fill();
+  ctx.beginPath(); ctx.arc(-R * .05, R * .12, R * .92, 0, Math.PI); ctx.fillStyle = 'rgba(11,16,38,.16)'; ctx.fill();
+
+  // the hero object: the eye
+  const ex = -R * .06, ey = -R * .06, er = R * .6;
+  const lid = e.eye === 'glare' ? .55 : e.eye === 'alert' ? 1.04 : 1;
+  ctx.beginPath(); ctx.ellipse(ex, ey, er, er * lid, 0, 0, TAU); ctx.fillStyle = C.ink; ctx.fill();
+  if (e.eye === 'dizzy') {
+    ctx.strokeStyle = C.bg; ctx.lineWidth = R * .07; ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let t = 0; t < 14; t += .2) {
+      const rr = er * .06 * t, a = t + now / 120;
+      const px = ex + Math.cos(a) * rr * .85, py = ey + Math.sin(a) * rr * .85;
+      t === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  } else {
+    ctx.save();
+    ctx.beginPath(); ctx.ellipse(ex, ey, er, er * lid, 0, 0, TAU); ctx.clip();
+    const rb = rabiPos();
+    const dx = rb.x - e.x, dy = rb.y - e.y, dl = Math.hypot(dx, dy) || 1;
+    const ix = ex + dx / dl * er * .3, iy = ey + dy / dl * er * .3;
+    ctx.beginPath(); ctx.arc(ix, iy, er * .52, 0, TAU); ctx.fillStyle = e.eye === 'alert' ? C.warn : C.foe; ctx.fill();
+    ctx.beginPath(); ctx.arc(ix, iy, er * (e.eye === 'alert' ? .17 : .28), 0, TAU); ctx.fillStyle = C.bg; ctx.fill();
+    ctx.beginPath(); ctx.arc(ix - er * .16, iy - er * .18, er * .1, 0, TAU); ctx.fillStyle = C.ink; ctx.fill();
+    ctx.restore();
+  }
+  // brow
+  if (e.eye !== 'dizzy') {
+    ctx.strokeStyle = C.bg; ctx.lineWidth = R * .13; ctx.lineCap = 'round';
+    const by = ey - er * lid - R * .1, tilt = e.eye === 'normal' ? .04 : .16;
+    ctx.beginPath(); ctx.moveTo(ex - er * .95, by - R * tilt); ctx.lineTo(ex + er * .9, by + R * tilt); ctx.stroke();
+  }
+  ctx.restore();
+
+  if (G.phase === 'signal') {
+    const pop = reduced() ? 1 : 1 + .25 * Math.max(0, 1 - (now - G.phaseAt) / 120);
+    const fs = R * .95 * pop;
+    ctx.save();
+    ctx.font = '800 ' + fs.toFixed(1) + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    const sx = e.x + R * .55, sy = Math.max(fs * .95, e.y - R * 1.3);
+    ctx.lineWidth = fs * .12; ctx.strokeStyle = C.ink; ctx.lineJoin = 'round';
+    ctx.strokeText('!', sx, sy); ctx.fillStyle = C.warn; ctx.fillText('!', sx, sy);
+    ctx.restore();
+  }
+  if (G.phase === 'stun') {
+    for (let i = 0; i < 3; i++) {
+      const a = now / 260 + i * TAU / 3;
+      drawStar(e.x + Math.cos(a) * R * .8, e.y - R * 1.2 + Math.sin(a) * R * .18, R * .11);
+    }
+  }
+  if (G.phase === 'ko') {
+    const p = clamp((now - G.phaseAt) / 600);
+    ctx.save(); ctx.strokeStyle = C.ok; ctx.lineWidth = W * .012; ctx.lineCap = 'round'; ctx.globalAlpha = 1 - p;
+    for (let i = 0; i < 10; i++) {
+      const a = i / 10 * TAU, r0 = R * (.4 + p * 1.1), r1 = R * (.7 + p * 1.6);
+      ctx.beginPath(); ctx.moveTo(e.x + Math.cos(a) * r0, e.y + Math.sin(a) * r0);
+      ctx.lineTo(e.x + Math.cos(a) * r1, e.y + Math.sin(a) * r1); ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+function drawStar(x, y, r) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = i / 10 * TAU - TAU / 4, rr = i % 2 ? r * .45 : r;
+    ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+  }
+  ctx.closePath(); ctx.fillStyle = C.ok; ctx.fill();
+}
+
+function drawRabi(now) {
+  const {x, y, r} = rabiPos();
+  const hurt = G.phase === 'hurt' && now - G.phaseAt < 650;
+  ctx.save();
+  if (hurt && !reduced() && Math.floor((now - G.phaseAt) / 70) % 2) ctx.globalAlpha = .35;
+  ctx.fillStyle = 'rgba(11,16,38,.9)';
+  ctx.beginPath(); ctx.ellipse(x - r * .45, y + r * .95, r * .32, r * .17, 0, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x + r * .45, y + r * .95, r * .32, r * .17, 0, 0, TAU); ctx.fill();
+  ctx.strokeStyle = C.hero; ctx.lineWidth = r * .1; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x - r * .2, y - r * .95); ctx.lineTo(x - r * .35, y - r * 1.35); ctx.stroke();
+  ctx.beginPath(); ctx.arc(x - r * .35, y - r * 1.4, r * .13, 0, TAU); ctx.fillStyle = C.ok; ctx.fill();
+  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fillStyle = hurt ? C.warn : C.hero; ctx.fill();
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x - r * .15, y - r * .5, r * .95, r * .55, r * .25);
+  else ctx.rect(x - r * .15, y - r * .5, r * .95, r * .55);
+  ctx.fillStyle = C.bg; ctx.fill();
+  ctx.fillStyle = C.ink;
+  ctx.beginPath(); ctx.arc(x + r * .5, y - r * .22, r * .12, 0, TAU); ctx.fill();
+  // blaster
+  ctx.fillStyle = C.ink;
+  ctx.fillRect(x + r * .55, y + r * .2, r * 1.05, r * .34);
+  ctx.fillStyle = C.bg; ctx.fillRect(x + r * .55, y + r * .48, r * .3, r * .32);
+  ctx.fillStyle = C.hero; ctx.fillRect(x + r * 1.5, y + r * .2, r * .14, r * .34);
+  ctx.restore();
+}
+function drawBeam(now, e) {
+  const dt = now - G.shotAt;
+  if (dt > 180) return;
+  const {x, y, r} = rabiPos();
+  const sx = x + r * 1.65, sy = y + r * .37;
+  ctx.save();
+  ctx.globalAlpha = 1 - dt / 180;
+  ctx.strokeStyle = C.ok; ctx.lineWidth = r * .32; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(e.x, e.y); ctx.stroke();
+  ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(sx, sy, r * .35, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+function drawMsg(now) {
+  if (!G.msg || G.state !== 'playing') return;
+  const dt = now - G.msg.at; if (dt > 1100) return;
+  const a = dt > 800 ? 1 - (dt - 800) / 300 : 1;
+  const fs = Math.min(W * .09, 40);
+  ctx.save();
+  ctx.globalAlpha = a;
+  ctx.font = '800 ' + fs.toFixed(1) + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineWidth = fs * .16; ctx.strokeStyle = C.bg; ctx.lineJoin = 'round';
+  ctx.strokeText(G.msg.text, W / 2, H * .1);
+  ctx.fillStyle = G.msg.color; ctx.fillText(G.msg.text, W / 2, H * .1);
+  ctx.restore();
+}
+function draw(now) {
+  ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+  drawCave(now);
+  const e = enemyPose(now);
+  drawRabi(now);
+  if (e.vis) drawGoron(e, now);
+  drawBeam(now, e);
+  drawMsg(now);
+}
+function loop(now) { draw(now); requestAnimationFrame(loop); }
+
+publish();
+requestAnimationFrame(loop);
+if (DEMO) startGame(true);
+})();
+</script>
+</body>
+</html>

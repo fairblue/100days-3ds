@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>たるキャノン 〜はなつタイミング〜</title>
+<style>
+  :root{
+    --sky:#2E7FC2; --cloud:#BFE3F2; --hill:#4CAF50; --orange:#FF8C1A; --gold:#FFD34D; --ink:#333333;
+    --font:"Hiragino Maru Gothic ProN","Yu Gothic",sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:var(--sky);color:var(--ink);font-family:var(--font);font-weight:400;
+    -webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+  body{display:flex;justify-content:center;align-items:center}
+  #app{position:relative;width:100%;max-width:480px;height:100vh;height:100dvh;max-height:800px;
+    display:flex;flex-direction:column;background:var(--cloud);overflow:hidden;user-select:none;-webkit-user-select:none}
+  .num{font-variant-numeric:tabular-nums}
+  /* HUD */
+  #hud{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;
+    padding:10px 14px;background:var(--cloud);font-weight:800;font-size:16px;flex:0 0 auto}
+  #hud .lbl{font-size:12px;font-weight:400;margin-right:4px}
+  #ammo{display:flex;gap:4px;font-size:18px;line-height:1}
+  #ammo span{color:var(--orange)}
+  #ammo span.used{color:var(--ink);opacity:.25}
+  #scoreBox .v{color:var(--ink);background:var(--gold);border-radius:8px;padding:1px 8px}
+  #muteBtn{font:800 13px var(--font);color:var(--ink);background:#fff;border:2px solid var(--ink);
+    border-radius:999px;padding:8px 12px;min-height:44px;min-width:44px;cursor:pointer}
+  /* Stage */
+  #stage{position:relative;flex:1 1 auto;min-height:160px;touch-action:manipulation;cursor:pointer}
+  #cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+  /* Fire button */
+  #ctrl{flex:0 0 auto;padding:12px 16px 16px;background:var(--hill)}
+  #fireBtn{position:relative;overflow:hidden;width:100%;min-height:72px;border:3px solid var(--ink);border-radius:20px;
+    background:var(--orange);color:#fff;font:800 30px var(--font);letter-spacing:.08em;cursor:pointer;
+    text-shadow:0 2px 0 rgba(51,51,51,.45);box-shadow:0 5px 0 var(--ink);touch-action:manipulation}
+  #fireBtn:active{transform:translateY(3px);box-shadow:0 2px 0 var(--ink)}
+  #fireBtn .cd{position:absolute;left:0;bottom:0;height:6px;width:calc(var(--cd,0)*100%);background:var(--gold)}
+  #fireBtn.wait{filter:saturate(.55)}
+  #fireBtn span.t{position:relative}
+  button:focus{outline:none}
+  button:focus-visible{outline:4px solid var(--ink);outline-offset:3px;box-shadow:0 0 0 7px var(--gold)}
+  /* Overlays */
+  .ov{position:absolute;inset:0;display:flex;justify-content:center;padding:16px;
+    background:rgba(46,127,194,.55);z-index:5;overflow:auto}
+  .ov[hidden]{display:none}
+  .card{width:100%;max-width:400px;margin:auto;background:var(--cloud);border:3px solid var(--ink);border-radius:24px;
+    padding:22px 20px;text-align:center;box-shadow:0 6px 0 var(--ink)}
+  .card h1{font-weight:800;font-size:34px;line-height:1.2;color:var(--ink)}
+  .card h1 small{display:block;font-size:17px;margin-top:4px;color:var(--sky)}
+  .card h2{font-weight:800;font-size:22px}
+  .how{margin:16px 0;font-size:15px;line-height:1.7;text-align:left;display:inline-block}
+  .hint{font-size:12px;margin-top:10px}
+  .big{font:800 22px var(--font);color:#fff;background:var(--orange);border:3px solid var(--ink);border-radius:16px;
+    padding:12px 28px;min-height:56px;cursor:pointer;box-shadow:0 4px 0 var(--ink);margin-top:6px}
+  .rank{display:flex;align-items:center;justify-content:center;gap:12px;font-weight:800;line-height:1;margin:8px 0;color:var(--ink)}
+  .rank .rlbl{font-size:20px}
+  .rank .rval{display:inline-block;font-size:84px;background:var(--gold);border-radius:20px;padding:4px 26px;border:3px solid var(--ink)}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin:12px 0 14px;font-size:15px;text-align:left}
+  .stats b{font-weight:800;font-size:18px;float:right}
+  .stats .wide{grid-column:1/-1;font-size:17px}
+  .stats .wide b{font-size:26px}
+  @media (max-height:600px){
+    #hud{padding:8px 12px 6px;font-size:14px}
+    #ctrl{padding:8px 14px 10px}
+    #fireBtn{min-height:54px;font-size:24px}
+    .card{padding:14px}
+    .card h1{font-size:26px}
+    .how{margin:8px 0;font-size:13px}
+    .rank .rval{font-size:56px}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud" role="status" aria-live="off">
+    <div><span class="lbl">のこり</span><span id="timeV" class="num">20.0</span>s</div>
+    <div id="ammo" aria-label="のこりの弾"></div>
+    <div id="scoreBox"><span class="lbl">スコア</span><span class="v num" id="scoreV">0</span></div>
+    <button id="muteBtn" type="button" aria-pressed="false">音 ON</button>
+  </div>
+  <div id="stage" role="img" aria-label="ステージ"><canvas id="cv"></canvas></div>
+  <div id="ctrl">
+    <button id="fireBtn" type="button"><span class="t">はなつ！</span><span class="cd"></span></button>
+  </div>
+
+  <div class="ov" id="titleOv">
+    <div class="card">
+      <h1>たるキャノン<small>〜はなつタイミング〜</small></h1>
+      <p class="how">
+        樽の角度は行ったり来たりするよ。<br>
+        いい角度で「はなつ！」を押すと、まるポンが飛ぶ。<br>
+        5発・20秒でリングをねらおう。きんのリングは300点。
+      </p>
+      <div><button class="big" id="startBtn" type="button">はじめる</button></div>
+      <p class="hint">スペースキーかタップでもはじめられます</p>
+    </div>
+  </div>
+
+  <div class="ov" id="resultOv" hidden>
+    <div class="card">
+      <h2>けっか</h2>
+      <div class="rank"><span class="rlbl">ランク</span><span class="rval" id="rRank">A</span></div>
+      <div class="stats num">
+        <div class="wide">スコア<b id="rScore">0</b></div>
+        <div>命中<b id="rHits">0</b></div>
+        <div>ミス<b id="rMiss">0</b></div>
+        <div class="wide" style="font-size:15px">発射数<b id="rShots" style="font-size:18px">0</b></div>
+      </div>
+      <button class="big" id="retryBtn" type="button">もういちど</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  const DEMO = new URLSearchParams(location.search).has('demo');
+  const RMQ = matchMedia('(prefers-reduced-motion: reduce)');
+  const PERIOD = 2.4, HALF = 1.2, AMIN = 10, AMAX = 80;
+  const SPEED = 600, MAXSHOTS = 5, COOLDOWN = 0.8, LIMIT = 20, TOL = 4;
+  const RING_R = 22, MARU_R = 12;
+  const C = { sky:'#2E7FC2', cloud:'#BFE3F2', hill:'#4CAF50', orange:'#FF8C1A', gold:'#FFD34D', ink:'#333333' };
+  const FONT = '"Hiragino Maru Gothic ProN","Yu Gothic",sans-serif';
+  const RING_DEFS = [
+    { id:1, ang:30, dist:300, pts:100, gold:false },
+    { id:2, ang:55, dist:320, pts:100, gold:false },
+    { id:3, ang:70, dist:340, pts:300, gold:true, label:'きんのリング' }
+  ];
+  const GAUGE = [10, 30, 55, 70, 80];
+
+  function angleAt(t) {
+    const p = ((t % PERIOD) + PERIOD) % PERIOD;
+    return p < HALF ? AMIN + (AMAX - AMIN) * (p / HALF)
+                    : AMAX - (AMAX - AMIN) * ((p - HALF) / HALF);
+  }
+  const rad = d => d * Math.PI / 180;
+
+  // ---------- DOM ----------
+  const $ = id => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d'), stage = $('stage');
+  const fireBtn = $('fireBtn'), muteBtn = $('muteBtn'), startBtn = $('startBtn'), retryBtn = $('retryBtn');
+  const titleOv = $('titleOv'), resultOv = $('resultOv');
+  const timeV = $('timeV'), scoreV = $('scoreV'), ammo = $('ammo');
+  for (let i = 0; i < MAXSHOTS; i++) { const s = document.createElement('span'); s.textContent = '●'; ammo.appendChild(s); }
+
+  // ---------- Audio ----------
+  let actx = null, muted = false;
+  function tone(freq, dur, type = 'sine', delay = 0, vol = 0.18, endFreq = null) {
+    if (DEMO || muted) return;
+    try {
+      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+      const t0 = actx.currentTime + delay;
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = type; o.frequency.setValueAtTime(freq, t0);
+      if (endFreq) o.frequency.exponentialRampToValueAtTime(endFreq, t0 + dur);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(vol, t0 + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t0); o.stop(t0 + dur + 0.02);
+    } catch (e) {}
+  }
+  const sfx = {
+    fire: () => tone(1100, 0.09, 'triangle', 0, 0.14, 260),
+    hit:  () => tone(880, 0.16, 'sine', 0, 0.22),
+    gold: () => { tone(1320, 0.12, 'sine', 0, 0.2); tone(1980, 0.2, 'sine', 0.1, 0.18); },
+    miss: () => tone(520, 0.18, 'triangle', 0, 0.12, 140),
+    fanfare: () => { [523, 659, 784, 1047].forEach((f, i) => tone(f, i === 3 ? 0.4 : 0.14, 'square', i * 0.15, 0.1)); }
+  };
+
+  // ---------- State ----------
+  let state = 'title', score = 0, hits = 0, misses = 0, shots = 0, rank = '';
+  let startT = 0, pausedTotal = 0, pauseAt = 0, paused = false, frozenElapsed = 0;
+  let lastFire = -99, resultAt = 0;
+  let rings = [], projs = [], timers = [];
+  if (DEMO) window.__demoEvents = [];
+
+  function elapsed() {
+    if (state !== 'playing') return frozenElapsed;
+    const now = paused ? pauseAt : performance.now();
+    return (now - startT - pausedTotal) / 1000;
+  }
+  function logEv(t, type) {
+    if (DEMO) window.__demoEvents.push({ t: Number(t.toFixed(2)), type });
+  }
+  function publish() {
+    const e = state === 'title' ? 0 : elapsed();
+    window.__cannon = {
+      state, score, hits, misses, shots, rank,
+      timeLeft: Number(Math.max(0, LIMIT - e).toFixed(2)),
+      elapsedSec: Number(e.toFixed(2))
+    };
+  }
+  function resetRings() { rings = RING_DEFS.map(d => ({ ...d, claimed:false, popped:false, popAt:0 })); }
+  resetRings(); publish();
+
+  function clearTimers() { timers.forEach(clearTimeout); timers = []; }
+
+  function startGame() {
+    clearTimers();
+    state = 'playing';
+    score = hits = misses = shots = 0; rank = '';
+    pausedTotal = 0; paused = false; lastFire = -99; frozenElapsed = 0;
+    resetRings(); projs = [];
+    startT = performance.now();
+    titleOv.hidden = true; resultOv.hidden = true;
+    if (DEMO) {
+      window.__demoEvents = [];
+      [0.34, 0.77, 1.15].forEach(t => {
+        timers.push(setTimeout(() => fire(angleAt(t), t), t * 1000));
+      });
+      timers.push(setTimeout(() => endGame(4.0), 4000));
+    } else {
+      fireBtn.focus({ preventScroll: true });
+    }
+    publish();
+  }
+
+  function fire(ang, t) {
+    if (state !== 'playing' || shots >= MAXSHOTS) return;
+    shots++; lastFire = t;
+    logEv(t, 'fire');
+    sfx.fire();
+    let best = null, bd = Infinity;
+    for (const r of rings) {
+      if (r.claimed) continue;
+      const d = Math.abs(ang - r.ang);
+      if (d < bd) { bd = d; best = r; }
+    }
+    let outcome = 'miss';
+    if (best && bd <= TOL) {
+      best.claimed = true; score += best.pts; hits++;
+      outcome = best.gold ? 'gold' : 'hit';
+    } else {
+      misses++;
+    }
+    logEv(t, outcome);
+    projs.push({
+      ang, t, outcome, target: best,
+      triggerDist: best ? best.dist : 320, triggered: false,
+      wob: DEMO ? 0 : Math.random() * Math.PI * 2
+    });
+    publish();
+  }
+
+  function tryFire() {
+    if (DEMO || state !== 'playing' || paused) return;
+    const e = elapsed();
+    if (shots >= MAXSHOTS || e - lastFire < COOLDOWN || e >= LIMIT) return;
+    fire(angleAt(e), e);
+  }
+
+  function endGame(tEnd) {
+    if (state !== 'playing') return;
+    frozenElapsed = tEnd != null ? tEnd : Math.min(elapsed(), LIMIT);
+    state = 'result';
+    clearTimers();
+    rank = score >= 500 ? 'S' : score >= 200 ? 'A' : score >= 100 ? 'B' : 'C';
+    logEv(frozenElapsed, 'result');
+    $('rRank').textContent = rank;
+    $('rScore').textContent = score;
+    $('rHits').textContent = hits;
+    $('rMiss').textContent = misses;
+    $('rShots').textContent = shots;
+    resultOv.hidden = false;
+    resultAt = performance.now();
+    sfx.fanfare();
+    if (!DEMO) retryBtn.focus({ preventScroll: true });
+    publish();
+  }
+
+  function retry() {
+    if (DEMO || state !== 'result') return;
+    if (performance.now() - resultAt < 600) return;
+    startGame();
+  }
+
+  // ---------- Input ----------
+  function bindBtn(el, fn) {
+    el.addEventListener('pointerdown', e => {
+      if (e.button > 0) return;
+      e.preventDefault(); e.stopPropagation();
+      fn();
+    });
+    el.addEventListener('click', e => { if (e.detail === 0) fn(); }); // keyboard (Enter) only
+  }
+  bindBtn(fireBtn, tryFire);
+  bindBtn(startBtn, () => { if (!DEMO && state === 'title') startGame(); });
+  bindBtn(retryBtn, retry);
+  bindBtn(muteBtn, () => {
+    if (DEMO) return;
+    muted = !muted;
+    muteBtn.textContent = muted ? '音 OFF' : '音 ON';
+    muteBtn.setAttribute('aria-pressed', String(muted));
+  });
+  titleOv.addEventListener('pointerdown', e => {
+    if (e.button > 0) return;
+    if (DEMO || state !== 'title') return;
+    e.preventDefault(); startGame();
+  });
+  stage.addEventListener('pointerdown', e => {
+    if (e.button > 0) return;
+    if (DEMO) return;
+    e.preventDefault();
+    if (state === 'playing') tryFire();
+  });
+  const isSpace = e => e.code === 'Space' || e.key === ' ';
+  addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.repeat) { e.preventDefault(); return; } // Enter長押しの連射防止
+    if (!isSpace(e)) return;
+    if (document.activeElement === muteBtn) return; // Space on focused mute button toggles mute natively
+    e.preventDefault();
+    if (e.repeat || DEMO) return;
+    if (state === 'title') startGame();
+    else if (state === 'playing') tryFire();
+    else if (state === 'result') retry();
+  });
+  addEventListener('keyup', e => { if (isSpace(e) && document.activeElement !== muteBtn) e.preventDefault(); });
+
+  // iOS Safari向け: pointerupでAudioContextをアンロックしておく（デモ時は作らない）
+  function unlockAudio() {
+    if (DEMO || muted) return;
+    try {
+      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch (e) {}
+  }
+  document.addEventListener('pointerup', unlockAudio, { capture: true });
+
+  document.addEventListener('visibilitychange', () => {
+    if (DEMO || state !== 'playing') return;
+    if (document.hidden) {
+      if (!paused) { paused = true; pauseAt = performance.now(); }
+    } else if (paused) {
+      pausedTotal += performance.now() - pauseAt; paused = false;
+    }
+  });
+
+  // ---------- Canvas geometry ----------
+  let dpr = 1, s = 1, LW = 480, LH = 470, O = { x:56, y:400 };
+  function resize() {
+    const r = stage.getBoundingClientRect();
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = Math.max(1, Math.round(r.width * dpr));
+    cv.height = Math.max(1, Math.round(r.height * dpr));
+    s = Math.min(r.width / 480, r.height / 470);
+    if (!(s > 0)) s = 1;
+    LW = r.width / s; LH = r.height / s;
+    O = { x: 56, y: LH - 70 };
+  }
+  addEventListener('resize', resize);
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
+  resize();
+  const P = (ang, d) => ({ x: O.x + d * Math.cos(rad(ang)), y: O.y - d * Math.sin(rad(ang)) });
+  const fpx = px => Math.max(px, 12 / s); // min 12 CSS px
+
+  // ---------- Drawing ----------
+  const CLOUDS = [
+    { x: 40, y: 0.10, w: 90, sp: 8 }, { x: 260, y: 0.22, w: 120, sp: 5 },
+    { x: 420, y: 0.05, w: 70, sp: 11 }, { x: 150, y: 0.38, w: 80, sp: 6 }
+  ];
+  function drawCloud(x, y, w) {
+    ctx.fillStyle = C.cloud; ctx.globalAlpha = 0.85;
+    ctx.beginPath();
+    ctx.ellipse(x, y, w * 0.5, w * 0.2, 0, 0, Math.PI * 2);
+    ctx.ellipse(x - w * 0.18, y - w * 0.12, w * 0.22, w * 0.18, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + w * 0.12, y - w * 0.16, w * 0.26, w * 0.22, 0, 0, Math.PI * 2);
+    ctx.fill(); ctx.globalAlpha = 1;
+  }
+  function drawMarupon(x, y, r, squash, alpha = 1) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(1 + squash, 1 - squash); ctx.globalAlpha = alpha;
+    ctx.fillStyle = C.orange; ctx.strokeStyle = C.ink; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = C.ink;
+    ctx.beginPath(); ctx.arc(-r * 0.35, -r * 0.15, r * 0.14, 0, Math.PI * 2); ctx.arc(r * 0.35, -r * 0.15, r * 0.14, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = C.gold;
+    ctx.beginPath(); ctx.arc(-r * 0.55, r * 0.25, r * 0.15, 0, Math.PI * 2); ctx.arc(r * 0.55, r * 0.25, r * 0.15, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(0, r * 0.12, r * 0.22, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+    ctx.restore();
+  }
+  function drawRing(r, alpha = 1, scale = 1) {
+    const p = P(r.ang, r.dist);
+    ctx.save(); ctx.globalAlpha = alpha; ctx.translate(p.x, p.y); ctx.scale(scale, scale);
+    ctx.lineWidth = 11; ctx.strokeStyle = C.ink;
+    ctx.beginPath(); ctx.arc(0, 0, RING_R, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 7; ctx.strokeStyle = r.gold ? C.gold : C.cloud;
+    ctx.beginPath(); ctx.arc(0, 0, RING_R, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+    if (alpha >= 1 && scale === 1) {
+      ctx.fillStyle = r.gold ? C.gold : '#fff';
+      ctx.font = `800 ${fpx(12)}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      const txt = r.gold ? `${r.label} 300` : '100';
+      ctx.lineWidth = 3; ctx.strokeStyle = C.ink;
+      ctx.strokeText(txt, p.x, p.y - RING_R - 7); ctx.fillText(txt, p.x, p.y - RING_R - 7);
+    }
+  }
+  function drawBarrel(ang, ready) {
+    // stand
+    ctx.fillStyle = C.ink;
+    ctx.beginPath(); ctx.moveTo(O.x - 26, O.y + 34); ctx.lineTo(O.x + 26, O.y + 34); ctx.lineTo(O.x, O.y + 4); ctx.closePath(); ctx.fill();
+    ctx.save(); ctx.translate(O.x, O.y); ctx.rotate(-rad(ang));
+    if (ready) drawMarupon(44, 0, MARU_R * 0.85, 0);
+    ctx.fillStyle = C.ink;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(-24, -21, 68, 42, 12); else ctx.rect(-24, -21, 68, 42);
+    ctx.fill();
+    ctx.fillStyle = C.gold;
+    ctx.fillRect(-12, -21, 6, 42); ctx.fillRect(26, -21, 6, 42);
+    ctx.strokeStyle = C.orange; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.ellipse(44, 0, 5, 19, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = C.gold; ctx.beginPath(); ctx.arc(O.x, O.y, 5, 0, Math.PI * 2); ctx.fill();
+  }
+
+  function render(rt) {
+    const RM = RMQ.matches;
+    const e = state === 'title' ? 0 : elapsed();
+    const bAng = (RM && state === 'title') ? 45 : (state === 'title' ? angleAt(rt) : angleAt(e));
+    ctx.setTransform(dpr * s, 0, 0, dpr * s, 0, 0);
+
+    // sky
+    const g = ctx.createLinearGradient(0, 0, 0, LH);
+    g.addColorStop(0, C.sky); g.addColorStop(1, C.cloud);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, LW, LH);
+    // clouds
+    for (const c of CLOUDS) {
+      const span = LW + 240;
+      const x = RM ? c.x : ((c.x + rt * c.sp) % span + span) % span - 120;
+      drawCloud(x, c.y * LH + 20, c.w);
+    }
+    // hills
+    ctx.fillStyle = C.hill;
+    ctx.beginPath(); ctx.ellipse(LW * 0.75, LH + 40, LW * 0.6, 110, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 0.75;
+    ctx.beginPath(); ctx.ellipse(LW * 0.15, LH + 30, LW * 0.45, 92, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // angle gauge
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(O.x, O.y, 88, -rad(80), -rad(10)); ctx.stroke();
+    ctx.font = `${fpx(12)}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    // 目盛りは全角度に描く。ラベルは隣り合うものが重ならないよう半径を交互にずらし、
+    // 狭い画面ではリング角度（30/55/70）のみ表示する
+    for (const a of GAUGE) {
+      const p1 = P(a, 82), p2 = P(a, 96);
+      ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+    }
+    const gaugeAngles = s < 0.65 ? [30, 55, 70] : GAUGE;
+    for (const a of gaugeAngles) {
+      const lr = GAUGE.indexOf(a) % 2 === 0 ? 128 : 152;
+      const pl = P(a, lr);
+      ctx.lineWidth = 3; ctx.strokeStyle = C.ink;
+      ctx.strokeText(a + '°', pl.x, pl.y);
+      ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillText(a + '°', pl.x, pl.y);
+    }
+    const q1 = P(bAng, 78), q2 = P(bAng, 100);
+    ctx.strokeStyle = C.orange; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(q1.x, q1.y); ctx.lineTo(q2.x, q2.y); ctx.stroke();
+
+    // rings
+    for (const r of rings) {
+      if (!r.popped) { drawRing(r); continue; }
+      const age = Math.max(0, e - r.popAt);
+      if (age < 0.6) {
+        const k = age / 0.6;
+        if (RM) drawRing(r, 1 - k, 1);
+        else {
+          drawRing(r, 1 - k, 1 + k * 0.8);
+          const p = P(r.ang, r.dist);
+          ctx.fillStyle = r.gold ? C.gold : '#fff'; ctx.globalAlpha = 1 - k;
+          for (let i = 0; i < (r.gold ? 12 : 8); i++) {
+            const a = i / (r.gold ? 12 : 8) * Math.PI * 2;
+            const d = RING_R + k * 46;
+            ctx.beginPath(); ctx.arc(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, r.gold ? 4 : 3, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+        }
+      }
+    }
+
+    // projectiles（リザルト中は飛翔体を描かない＝空中で止まって見えるのを防ぐ）
+    if (state !== 'result') for (const p of projs) {
+      const age = Math.max(0, e - p.t), d = age * SPEED;
+      const pos = P(p.ang, d);
+      if (RM) {
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
+        ctx.globalAlpha = Math.max(0, 0.35 * (1 - age / 1.2));
+        ctx.beginPath(); ctx.moveTo(O.x, O.y); ctx.lineTo(pos.x, pos.y); ctx.stroke();
+        ctx.globalAlpha = 1;
+      } else {
+        for (let i = 1; i <= 5; i++) {
+          if (d - i * 14 < 40) break;
+          const tp = P(p.ang, d - i * 14);
+          ctx.fillStyle = i % 2 ? C.gold : '#fff'; ctx.globalAlpha = 0.6 * (1 - i / 6);
+          ctx.beginPath(); ctx.arc(tp.x, tp.y, MARU_R * (1 - i / 7), 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+      const squash = RM ? 0 : Math.sin(age * 22 + p.wob) * 0.08;
+      drawMarupon(pos.x, pos.y, MARU_R, squash);
+    }
+
+    const ready = state !== 'playing' || (shots < MAXSHOTS && e - lastFire >= COOLDOWN);
+    drawBarrel(bAng, ready && state !== 'result');
+
+    // current angle readout
+    ctx.font = `800 ${fpx(13)}px ${FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = C.ink; ctx.lineWidth = 3;
+    const label = Math.round(bAng) + '°';
+    ctx.strokeText(label, O.x + 34, O.y + 40); ctx.fillText(label, O.x + 34, O.y + 40);
+  }
+
+  // ---------- HUD ----------
+  let hudCache = '';
+  function updateHUD() {
+    const e = state === 'title' ? 0 : elapsed();
+    const tl = Math.max(0, LIMIT - e).toFixed(1);
+    const key = tl + '|' + score + '|' + shots;
+    if (key !== hudCache) {
+      hudCache = key;
+      timeV.textContent = tl; scoreV.textContent = score;
+      [...ammo.children].forEach((sp, i) => sp.classList.toggle('used', i < shots));
+      ammo.setAttribute('aria-label', `のこりの弾 ${MAXSHOTS - shots}発`);
+    }
+    const cdk = state === 'playing' && shots < MAXSHOTS ? Math.max(0, Math.min(1, (e - lastFire) / COOLDOWN)) : (state === 'playing' ? 0 : 1);
+    fireBtn.style.setProperty('--cd', cdk.toFixed(3));
+    fireBtn.classList.toggle('wait', state === 'playing' && (cdk < 1 || shots >= MAXSHOTS));
+  }
+
+  // ---------- Loop ----------
+  function loop(now) {
+    const rt = now / 1000;
+    if (state === 'playing') {
+      const e = elapsed();
+      for (const p of projs) {
+        const d = Math.max(0, e - p.t) * SPEED;
+        if (!p.triggered && d >= p.triggerDist) {
+          p.triggered = true;
+          if (p.outcome === 'hit' || p.outcome === 'gold') {
+            p.target.popped = true; p.target.popAt = p.t + p.triggerDist / SPEED;
+            p.outcome === 'gold' ? sfx.gold() : sfx.hit();
+          } else sfx.miss();
+        }
+        const pos = P(p.ang, d);
+        p.gone = pos.x > LW + 40 || pos.y < -40 || pos.x < -40;
+      }
+      projs = projs.filter(p => !p.gone);
+      if (!DEMO && !paused) {
+        if (e >= LIMIT) endGame(LIMIT);
+        else if (shots >= MAXSHOTS && projs.length === 0) endGame();
+      }
+    }
+    render(rt);
+    updateHUD();
+    publish();
+    requestAnimationFrame(loop);
+  }
+
+  if (DEMO) { titleOv.hidden = true; startGame(); }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

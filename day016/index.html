@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>フラッシュキャッチ 〜おばけをすいこめ〜</title>
+<style>
+:root{
+  --night:#1B1E3B; --wall:#232A55; --light:#FFE9A8; --gold:#FFD34D; --white:#F5F7FF; --violet:#7C6FF0; --violet-hi:#B4AAFF;
+  --font:"Hiragino Maru Gothic ProN","Hiragino Maru Gothic Pro","M PLUS Rounded 1c","Yu Gothic",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--night);color:var(--white);font-family:var(--font);-webkit-tap-highlight-color:transparent}
+body{overflow:hidden}
+#app{position:relative;width:100%;max-width:480px;height:100vh;height:100dvh;max-height:800px;margin:0 auto;display:flex;flex-direction:column;background:var(--night);overflow:hidden}
+.hud{position:relative;z-index:6;display:flex;align-items:center;gap:14px;padding:10px 14px 8px;font-weight:800;font-size:18px;font-variant-numeric:tabular-nums;color:var(--white)}
+.hud .item{display:flex;align-items:baseline;gap:3px;white-space:nowrap}
+.hud .ico{flex:none;align-self:center;width:17px;height:18px;margin-right:1px}
+.hud .lab,.hud .unit{font-size:13px;font-weight:400;opacity:.8}
+.hud .score{margin-left:auto;color:var(--gold);font-size:20px}
+.hud .score .unit{color:var(--white)}
+.mute{flex:none;display:grid;place-items:center;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border-radius:12px;border:2px solid rgba(245,247,255,.18);background:transparent;color:var(--white);cursor:pointer}
+.mute svg{display:block;width:22px;height:22px}
+.mute .off{display:none}
+.mute[aria-pressed="true"] .on{display:none}
+.mute[aria-pressed="true"] .off{display:inline}
+#stage{position:relative;flex:1;min-height:170px;margin:0 10px;border-radius:20px;overflow:hidden;background:var(--wall);box-shadow:inset 0 0 0 2px rgba(245,247,255,.06)}
+#cv{display:block;width:100%;height:100%;touch-action:none;cursor:pointer}
+.controls{display:grid;gap:10px;padding:12px 10px calc(12px + env(safe-area-inset-bottom))}
+.big{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:66px;border:0;border-radius:20px;font:800 22px var(--font);cursor:pointer;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.big .lbl,.big .key{position:relative;z-index:1;white-space:nowrap}
+.big .key{font-size:12px;font-weight:400;opacity:.75;font-variant-numeric:tabular-nums}
+#suckBtn .key{opacity:.95}
+#flashBtn{background:var(--light);color:var(--night);box-shadow:0 5px 0 rgba(255,211,77,.55)}
+#suckBtn{background:var(--violet);color:var(--white);box-shadow:0 5px 0 rgba(35,42,85,.9)}
+.big:active{transform:translateY(3px);box-shadow:none}
+.cd{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(27,30,59,.22)}
+.gauge{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(255,233,168,.5)}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.overlay{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;justify-content:safe center;gap:14px;padding:72px 24px 24px;text-align:center;overflow:auto;
+  background:radial-gradient(circle at 50% 34%,rgba(255,233,168,.20) 0,rgba(255,233,168,.06) 120px,rgba(27,30,59,.94) 230px),rgba(27,30,59,.9)}
+#result{background:radial-gradient(circle at 50% 34%,rgba(255,233,168,.16) 0,rgba(255,233,168,.05) 120px,rgba(27,30,59,.97) 230px),rgba(27,30,59,.97);
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+[hidden]{display:none!important}
+.overlay h1{margin:0;font-weight:800;font-size:34px;line-height:1.2;letter-spacing:.02em}
+.overlay .sub{margin:0;font-weight:800;font-size:18px;color:var(--gold)}
+.mg{display:block;flex:none;width:84px;height:90px;margin:4px auto 6px;overflow:visible;filter:drop-shadow(0 0 16px rgba(255,233,168,.55));animation:bob 2.4s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-8px)}}
+.rules{margin:0;padding:0;list-style:none;max-width:360px;font-size:clamp(13px,3.9vw,15px);line-height:1.6;text-align:left}
+.rules li{display:flex;gap:.35em}
+.rules .n{flex:none}
+.rules .seg{display:inline-block}
+.rules b{color:var(--light)}
+.rules b.v{color:var(--violet-hi)}
+.primary{min-width:200px;padding:14px 36px;border:0;border-radius:999px;background:var(--gold);color:var(--night);font:800 21px var(--font);cursor:pointer;box-shadow:0 5px 0 rgba(255,233,168,.4)}
+.primary[aria-disabled="true"]{cursor:default}
+.hint{margin:0;font-size:12px;opacity:.75}
+.rank{margin:0;font-weight:800;font-size:96px;line-height:1;color:var(--gold);text-shadow:0 0 30px rgba(255,211,77,.5)}
+.rcomment{margin:0;font-size:16px}
+.rscore{margin:0;font-weight:800;font-size:28px;font-variant-numeric:tabular-nums}
+.rscore .num{color:var(--gold)}
+.stats{display:grid;grid-template-columns:repeat(3,auto);gap:6px 18px;margin:0;font-size:15px;font-variant-numeric:tabular-nums}
+.stats dt{font-size:13px;opacity:.75}.stats dd{margin:0;font-weight:800;font-size:22px}
+.stats div{display:flex;flex-direction:column;align-items:center}
+@media (max-width:360px){
+  .hud{gap:8px;padding:8px 8px 6px}
+  .hud .score{font-size:18px}
+}
+@media (max-height:640px){
+  .controls{grid-template-columns:1fr 1fr;padding-top:10px}
+  .big{height:56px;font-size:clamp(15px,4.6vw,18px)}
+  .overlay{gap:8px}.overlay h1{font-size:28px}.mg{width:60px;height:64px}
+  .rank{font-size:64px}
+}
+@media (max-height:480px){.hud{padding:4px 12px}.overlay{padding-top:60px}.big{height:48px}.mg{display:none}}
+@media (max-height:480px) and (max-width:360px){.hud{padding:4px 8px}}
+@media (prefers-reduced-motion:reduce){.mg{animation:none}.big:active{transform:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="ghost" viewBox="-1 -1 54 58">
+      <path fill="#F5F7FF" d="M0 26A26 26 0 0 1 52 26V48Q45.5 62 39 48Q32.5 62 26 48Q19.5 62 13 48Q6.5 62 0 48Z"/>
+      <ellipse cx="14" cy="35" rx="5" ry="3" fill="#7C6FF0" fill-opacity=".35"/>
+      <ellipse cx="44" cy="35" rx="5" ry="3" fill="#7C6FF0" fill-opacity=".35"/>
+      <ellipse cx="21" cy="24" rx="3.6" ry="4.6" fill="#1B1E3B"/>
+      <ellipse cx="37" cy="24" rx="3.6" ry="4.6" fill="#1B1E3B"/>
+      <circle cx="22" cy="22.5" r="1.3" fill="#F5F7FF"/>
+      <circle cx="38" cy="22.5" r="1.3" fill="#F5F7FF"/>
+      <path d="M32.6 36.8A4 4 0 0 1 25.4 36.8" fill="none" stroke="#1B1E3B" stroke-width="2.6" stroke-linecap="round"/>
+    </symbol>
+  </defs>
+</svg>
+<div id="app">
+  <header class="hud" aria-label="ステータス">
+    <div class="item"><span class="lab">のこり</span><b id="hTime">30</b><span class="unit">s</span></div>
+    <div class="item"><svg class="ico" aria-hidden="true" focusable="false"><use href="#ghost"/></svg><span class="lab">×</span><b id="hCatch">0</b></div>
+    <div class="item score"><b id="hScore">0</b><span class="unit">点</span></div>
+    <button id="mute" class="mute" type="button" aria-pressed="false" aria-label="音を消す">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path fill="currentColor" d="M3 9h4l5-4v14l-5-4H3z"/>
+        <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15.5 9.5a3.5 3.5 0 0 1 0 5"/><path d="M18 7a7 7 0 0 1 0 10"/></g>
+        <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+      </svg>
+    </button>
+  </header>
+  <main id="stage"><canvas id="cv" role="img" aria-label="暗い部屋。中央の光の円をまるオバケが横切る"></canvas></main>
+  <div class="controls" id="controls" inert>
+    <button id="flashBtn" class="big" type="button"><span class="cd" id="cd"></span><span class="lbl">フラッシュ！</span><span class="key">Space</span></button>
+    <button id="suckBtn" class="big" type="button"><span class="gauge" id="gauge"></span><span class="lbl">すいこみ</span><span class="key">長押し / S・↓</span></button>
+  </div>
+
+  <section id="title" class="overlay" aria-label="タイトル">
+    <svg class="mg" aria-hidden="true" focusable="false"><use href="#ghost"/></svg>
+    <h1>フラッシュキャッチ</h1>
+    <p class="sub">〜おばけをすいこめ〜</p>
+    <ul class="rules">
+      <li><span class="n">①</span><span><span class="seg">光の円に入ったら</span><span class="seg"><b>フラッシュ！</b>で気絶</span></span></li>
+      <li><span class="n">②</span><span><span class="seg">気絶中に<b class="v">すいこみ</b></span><span class="seg">1.2秒長押しでゲット</span></span></li>
+      <li><span class="n">③</span><span><span class="seg">金のオバケは300点。</span><span class="seg">30秒で5体をねらおう</span></span></li>
+    </ul>
+    <button id="startBtn" class="primary" type="button">はじめる</button>
+    <p class="hint">Space でもはじめられます</p>
+  </section>
+
+  <section id="result" class="overlay" hidden aria-live="polite" aria-label="けっか">
+    <p class="sub">けっか</p>
+    <p class="rank" id="rRank">A</p>
+    <p class="rcomment" id="rComment"></p>
+    <p class="rscore"><span class="num" id="rScore">0</span> 点</p>
+    <dl class="stats">
+      <div><dt>ゲット</dt><dd id="rCatch">0</dd></div>
+      <div><dt>ミス</dt><dd id="rMiss">0</dd></div>
+      <div><dt>フラッシュ</dt><dd id="rFlash">0</dd></div>
+    </dl>
+    <button id="retryBtn" class="primary" type="button" aria-disabled="true">もういちど</button>
+  </section>
+</div>
+
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const DEMO = new URLSearchParams(location.search).has('demo');
+const RMQ = matchMedia('(prefers-reduced-motion: reduce)');
+let reduced = RMQ.matches;
+if (RMQ.addEventListener) RMQ.addEventListener('change', e => { reduced = e.matches; });
+
+const C = {night:'#1B1E3B', wall:'#232A55', light:'#FFE9A8', gold:'#FFD34D', white:'#F5F7FF', violet:'#7C6FF0'};
+const FONT = '"Hiragino Maru Gothic ProN","Hiragino Maru Gothic Pro","M PLUS Rounded 1c","Yu Gothic",sans-serif';
+const CX = 240, R = 95, X0 = -50, XEND = 530;
+const STUN = 2.5, SUCK = 1.2, SCARE = 2, SCARE_MUL = 1.5, WAKE_MUL = 2, LIMIT = 30, CD = 1.0;
+const SCHEDULE = [
+  {t:0.0,  speed:70,  dy:0,   gold:false},
+  {t:4.6,  speed:80,  dy:40,  gold:false},
+  {t:9.0,  speed:120, dy:-20, gold:true},
+  {t:15.0, speed:90,  dy:10,  gold:false},
+  {t:19.0, speed:100, dy:-40, gold:false},
+];
+const SCRIPT = [
+  {t:3.0, a:'flash'}, {t:3.2, a:'hold'},
+  {t:7.3, a:'flash'}, {t:7.5, a:'hold'},
+  {t:12.5, a:'flash'}, {t:14.0, a:'end'},
+];
+
+window.__demoEvents = [];
+let state = 'title';
+let G = null;
+let startPerf = 0, pausedTotal = 0, hideAt = null, resultAt = 0, scriptIdx = 0;
+let timers = [];
+let flashReal = -1e9;
+const fx = [];
+// オーバーレイ表示中は操作ボタンを inert にして、幕の下へフォーカスが移らないようにする
+const controlsEl = $('#controls');
+// 上下のゆれ（見た目だけ。判定には使わない）
+const bobOf = (g, rt) => reduced ? 0 : Math.sin(rt / 260 + g.idx * 1.7) * 8;
+
+/* ---------- audio ---------- */
+let AC = null, muted = false, suckOsc = null;
+function tone(f, d, type = 'sine', v = 0.15, f2 = null, delay = 0) {
+  if (DEMO || muted) return null;
+  try {
+    if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === 'suspended') AC.resume();
+    const t0 = AC.currentTime + delay;
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f, t0);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + d);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(v, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+    o.connect(g); g.connect(AC.destination);
+    o.start(t0); o.stop(t0 + d + 0.03);
+    return o;
+  } catch (e) { return null; }
+}
+const SND = {
+  flash(){ tone(1400,.07,'square',.07); tone(2400,.08,'sine',.06,null,.02); },
+  stun(){ tone(1568,.1,'triangle',.13); tone(2093,.16,'triangle',.13,null,.09); },
+  catch(){ tone(1046,.22,'sine',.22); },
+  gold(){ tone(1318,.12,'triangle',.13); tone(1568,.12,'triangle',.13,null,.08); tone(2093,.22,'triangle',.13,null,.16); },
+  miss(){ tone(700,.16,'sine',.12,140); },
+  escape(){ tone(440,.28,'triangle',.08,220); },
+  start(){ tone(784,.1,'sine',.1); },
+  fanfare(){ [523,659,784,1046].forEach((f,i)=>tone(f,i===3?.45:.14,'square',.07,null,i*.13)); },
+};
+function startSuckSound(){ if (!suckOsc) suckOsc = tone(220, SUCK, 'sawtooth', .05, 880); }
+function stopSuck(){ if (suckOsc) { try { suckOsc.stop(); } catch (e) {} suckOsc = null; } }
+// すいこみ対象が切り替わった時に音を張り直す
+function refreshSuck(){ stopSuck(); if (G && G.holding && suckTarget()) startSuckSound(); }
+
+/* ---------- time ---------- */
+function gameT(){
+  if (!G) return 0;
+  const now = hideAt != null ? hideAt : performance.now();
+  return (now - startPerf - pausedTotal) / 1000;
+}
+function log(type, t){ if (DEMO) window.__demoEvents.push({t: Math.round(t * 100) / 100, type}); }
+const rankOf = s => s >= 500 ? 'S' : s >= 200 ? 'A' : s >= 100 ? 'B' : 'C';
+
+/* ---------- ghost kinematics (analytic) ----------
+   mode: 'move'（通常移動・フラッシュ有効） / 'stun'（気絶） / 'flee'（気絶切れで復活・2倍速・フラッシュ無効） */
+const isMoving = g => g.mode === 'move' || g.mode === 'flee';
+function xAt(g, t){
+  if (g.mode === 'stun') return g.ax;
+  const tt = Math.max(t, g.at);
+  return g.ax + g.speed * g.mul * (Math.min(tt, g.mu) - g.at) + g.speed * Math.max(0, tt - g.mu);
+}
+function escT(g){
+  if (!isMoving(g)) return Infinity;
+  if (isFinite(g.mu)) {
+    const xm = g.ax + g.speed * g.mul * (g.mu - g.at);
+    if (xm >= XEND) return g.at + (XEND - g.ax) / (g.speed * g.mul);
+    return g.mu + (XEND - xm) / g.speed;
+  }
+  return g.at + (XEND - g.ax) / (g.speed * g.mul);
+}
+// すいこみ対象 = 気絶中のオバケのうち最古（出現が最も早い）の1体。G.ghosts は出現順に並ぶ。
+function suckTarget(){
+  if (!G) return null;
+  for (const g of G.ghosts) if (g.mode === 'stun') return g;
+  return null;
+}
+// ため開始時刻: 押し始め・気絶した時刻・前の対象が片付いた時刻のうち最も遅いもの
+function suckFrom(g){ return Math.max(G.holdStart, g.st, G.suckReset); }
+function catchT(g){
+  if (!G.holding || g !== suckTarget()) return Infinity;
+  return suckFrom(g) + SUCK;
+}
+function gaugeAt(t){
+  if (!G || !G.holding) return 0;
+  const g = suckTarget();
+  if (!g) return 0;
+  return Math.min(1, Math.max(0, (t - suckFrom(g)) / SUCK));
+}
+
+/* ---------- simulation ---------- */
+function advance(T){
+  if (state !== 'playing') return;
+  for (let guard = 0; guard < 64; guard++) {
+    let best = Infinity, kind = null, who = null;
+    const consider = (t, k, g) => { if (t < best) { best = t; kind = k; who = g; } };
+    for (const g of G.ghosts) {
+      if (isMoving(g)) consider(escT(g), 'escape', g);
+      else if (g.mode === 'stun') {
+        const c = catchT(g);
+        if (c <= g.su) consider(c, 'catch', g); else consider(g.su, 'wake', g);
+      }
+    }
+    if (G.next < SCHEDULE.length) consider(SCHEDULE[G.next].t, 'spawn', null);
+    consider(LIMIT, 'timeup', null);
+    if (best > T) break;
+    G.t = Math.max(G.t, best);
+    if (kind === 'escape') escape(who, best);
+    else if (kind === 'catch') catchGhost(who, best);
+    else if (kind === 'wake') wake(who, best);
+    else if (kind === 'spawn') spawn(best);
+    else if (kind === 'timeup') { endGame(LIMIT); return; }
+    if (state !== 'playing') return;
+  }
+  G.t = Math.max(G.t, T);
+}
+function removeGhost(g){ const i = G.ghosts.indexOf(g); if (i >= 0) G.ghosts.splice(i, 1); }
+function spawn(t){
+  const s = SCHEDULE[G.next];
+  G.ghosts.push({idx: G.next, speed: s.speed, dy: s.dy, gold: s.gold, mode: 'move', ax: X0, at: t, mul: 1, mu: Infinity, st: 0, su: 0, bobFreeze: 0});
+  G.next++;
+}
+function wake(g, t){
+  const wasTarget = g === suckTarget();
+  g.mode = 'flee'; g.at = t; g.mul = WAKE_MUL; g.mu = Infinity;
+  addText('ふっかつ！', g.ax, g.dy - 40, C.white, 20);
+  if (wasTarget) { G.suckReset = t; refreshSuck(); }
+}
+function escape(g, t){
+  log('escape', t);
+  G.misses++; G.resolved++;
+  addText('にげられた…', 400, g.dy - 30, C.white, 20);
+  removeGhost(g); SND.escape();
+  if (G.resolved >= SCHEDULE.length) endGame(t);
+}
+function catchGhost(g, t){
+  const pts = g.gold ? 300 : 100;
+  G.score += pts; G.catches++; G.resolved++;
+  log(g.gold ? 'gold' : 'catch', t);
+  if (g.gold) SND.gold(); else SND.catch();
+  addRing(CX, 0, g.gold ? C.gold : C.light);
+  addText('+' + pts, CX, -20, C.gold, 30);
+  removeGhost(g);
+  G.suckReset = t;
+  if (DEMO) G.holding = false;
+  refreshSuck();
+  if (G.resolved >= SCHEDULE.length) endGame(t);
+}
+function doFlash(t, scripted){
+  if (state !== 'playing') return;
+  advance(t);
+  if (state !== 'playing') return;
+  if (!scripted && t - G.lastFlash < CD) return;
+  G.lastFlash = t; G.flashes++;
+  flashReal = performance.now();
+  log('flash', t); SND.flash();
+  let stunned = 0, scared = 0;
+  for (const g of G.ghosts) {
+    if (g.mode !== 'move') continue; // 気絶中・復活後(flee)には効かない
+    const x = xAt(g, t);
+    if (Math.abs(x - CX) <= R) {
+      g.ax = x; g.at = t; g.mode = 'stun'; g.st = t; g.su = t + STUN;
+      g.bobFreeze = bobOf(g, flashReal); // 気絶した瞬間の高さで止める（縦に跳ばない）
+      log('stun', t); stunned++;
+      addText('キラッ', x, g.dy - 52, C.gold, 20);
+    } else {
+      g.ax = x; g.at = t; g.mul = SCARE_MUL; g.mu = t + SCARE;
+      log('miss', t); scared++;
+      addText('スカッ', Math.min(440, Math.max(40, x)), g.dy - 46, C.white, 20);
+    }
+  }
+  if (stunned) { SND.stun(); if (G.holding) startSuckSound(); }
+  else if (scared) SND.miss();
+}
+function holdStart(t){
+  if (state !== 'playing' || G.holding) return;
+  advance(t);
+  if (state !== 'playing') return;
+  G.holding = true; G.holdStart = t;
+  log('suck', t);
+  if (suckTarget()) startSuckSound();
+}
+function holdEnd(t){
+  if (state !== 'playing' || !G.holding) return;
+  advance(t);
+  if (state !== 'playing') return;
+  G.holding = false; stopSuck();
+}
+
+/* ---------- game flow ---------- */
+function startGame(){
+  G = {score:0, catches:0, misses:0, flashes:0, next:0, ghosts:[], resolved:0, holding:false, holdStart:0, suckReset:-99, lastFlash:-99, t:0};
+  state = 'playing';
+  startPerf = performance.now(); pausedTotal = 0; hideAt = null; scriptIdx = 0;
+  fx.length = 0; flashReal = -1e9;
+  $('#title').hidden = true; $('#result').hidden = true;
+  controlsEl.removeAttribute('inert');
+  if (DEMO) {
+    window.__demoEvents.length = 0;
+    timers.forEach(clearTimeout); timers = [];
+    SCRIPT.forEach(s => {
+      timers.push(setTimeout(() => { if (state === 'playing') runScript(Math.max(gameT(), s.t)); },
+        Math.max(0, s.t * 1000 - (performance.now() - startPerf))));
+    });
+  } else SND.start();
+  advance(0);
+  publish();
+}
+function runScript(now){
+  while (state === 'playing' && scriptIdx < SCRIPT.length && SCRIPT[scriptIdx].t <= now + 1e-9) {
+    const s = SCRIPT[scriptIdx++];
+    advance(s.t);
+    if (state !== 'playing') break;
+    if (s.a === 'flash') doFlash(s.t, true);
+    else if (s.a === 'hold') holdStart(s.t);
+    else if (s.a === 'end') endGame(s.t);
+  }
+}
+const COMMENTS = {S:'オバケ名人！', A:'いい腕前！', B:'もうすこし！', C:'つぎはいける！'};
+function endGame(t){
+  if (state !== 'playing') return;
+  G.t = t; G.holding = false; stopSuck();
+  state = 'result';
+  log('result', t);
+  resultAt = performance.now();
+  timers.forEach(clearTimeout); timers = [];
+  const rk = rankOf(G.score);
+  $('#rRank').textContent = rk;
+  $('#rComment').textContent = COMMENTS[rk];
+  $('#rScore').textContent = G.score;
+  $('#rCatch').textContent = G.catches;
+  $('#rMiss').textContent = G.misses;
+  $('#rFlash').textContent = G.flashes;
+  const rb = $('#retryBtn');
+  rb.setAttribute('aria-disabled', 'true');
+  $('#result').hidden = false;
+  controlsEl.setAttribute('inert', '');
+  SND.fanfare();
+  // 誤タップ防止の600msロックは tryRestart 側で判定する。見た目は常に「はじめる」と同じ金色。
+  setTimeout(() => {
+    rb.setAttribute('aria-disabled', 'false');
+    if (!DEMO && state === 'result') rb.focus({preventScroll:true});
+  }, 600);
+  publish();
+}
+function tryStart(){ if (!DEMO && state === 'title') startGame(); }
+function tryRestart(){
+  if (DEMO || state !== 'result') return;
+  if (performance.now() - resultAt < 600) return;
+  startGame();
+}
+function publish(){
+  const t = G ? G.t : 0;
+  window.__ghost = {
+    state,
+    score: G ? G.score : 0,
+    catches: G ? G.catches : 0,
+    misses: G ? G.misses : 0,
+    flashes: G ? G.flashes : 0,
+    rank: G ? rankOf(G.score) : null,
+    timeLeft: Math.round(Math.max(0, LIMIT - t) * 100) / 100,
+    elapsedSec: Math.round(t * 100) / 100,
+  };
+}
+
+/* ---------- fx ---------- */
+function addText(text, x, dy, color, size){ fx.push({kind:'text', text, x, dy, color, size, born: performance.now(), life: 900}); }
+function addRing(x, dy, color){ fx.push({kind:'ring', x, dy, color, born: performance.now(), life: 600}); }
+
+/* ---------- rendering ---------- */
+const stage = $('#stage'), cv = $('#cv'), ctx = cv.getContext('2d');
+let dpr = 1, S = 1, LH = 600;
+function resize(){
+  const r = stage.getBoundingClientRect();
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = Math.max(1, Math.round(r.width * dpr));
+  cv.height = Math.max(1, Math.round(r.height * dpr));
+  S = Math.max(0.01, r.width / 480);
+  LH = r.height / S;
+}
+if (window.ResizeObserver) new ResizeObserver(resize).observe(stage); else addEventListener('resize', resize);
+resize();
+// ステージが極端に低くても、上段オバケの「キラッ」や星が上端で切れないよう下限を付ける
+const lightY = () => Math.max(LH * 0.46, 100);
+function rr(x, y, w, h, r){
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function star(x, y, r){
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 5, rad = i % 2 ? r * 0.45 : r;
+    ctx.lineTo(x + Math.cos(a) * rad, y + Math.sin(a) * rad);
+  }
+  ctx.closePath(); ctx.fill();
+}
+function drawGhost(x, y, s, a, g, face, rt){
+  ctx.save();
+  ctx.translate(x, y); ctx.scale(s, s); ctx.globalAlpha = a;
+  ctx.shadowColor = g.gold ? 'rgba(255,211,77,.85)' : 'rgba(245,247,255,.6)';
+  ctx.shadowBlur = 18;
+  ctx.fillStyle = g.gold ? C.gold : C.white;
+  ctx.beginPath();
+  ctx.arc(0, -6, 26, Math.PI, 0);
+  ctx.lineTo(26, 16);
+  const n = 4, w = 52 / n;
+  for (let i = 0; i < n; i++) { const x1 = 26 - w * i, x2 = x1 - w; ctx.quadraticCurveTo((x1 + x2) / 2, 30, x2, 16); }
+  ctx.closePath(); ctx.fill();
+  ctx.shadowBlur = 0;
+  const ex = 3;
+  // cheeks
+  ctx.fillStyle = 'rgba(124,111,240,.35)';
+  ctx.beginPath(); ctx.ellipse(-15 + ex, 3, 5, 3, 0, 0, 7); ctx.ellipse(15 + ex, 3, 5, 3, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = C.night; ctx.fillStyle = C.night; ctx.lineCap = 'round'; ctx.lineWidth = 2.6;
+  if (face === 'stun') {
+    [-8, 8].forEach(o => { ctx.beginPath(); ctx.moveTo(o + ex - 4, -12); ctx.lineTo(o + ex + 4, -4); ctx.moveTo(o + ex + 4, -12); ctx.lineTo(o + ex - 4, -4); ctx.stroke(); });
+    ctx.beginPath(); ctx.moveTo(-6 + ex, 6);
+    ctx.quadraticCurveTo(-3 + ex, 3, 0 + ex, 6); ctx.quadraticCurveTo(3 + ex, 9, 6 + ex, 6); ctx.stroke();
+  } else if (face === 'scared') {
+    [-8, 8].forEach(o => { ctx.beginPath(); ctx.ellipse(o + ex, -8, 5, 6, 0, 0, 7); ctx.fill(); });
+    ctx.fillStyle = C.white;
+    [-8, 8].forEach(o => { ctx.beginPath(); ctx.arc(o + ex + 1, -9, 1.8, 0, 7); ctx.fill(); });
+    ctx.fillStyle = C.night;
+    ctx.beginPath(); ctx.ellipse(ex, 6, 4, 5, 0, 0, 7); ctx.fill();
+  } else {
+    [-8, 8].forEach(o => { ctx.beginPath(); ctx.ellipse(o + ex, -8, 3.6, 4.6, 0, 0, 7); ctx.fill(); });
+    ctx.fillStyle = C.white;
+    [-8, 8].forEach(o => { ctx.beginPath(); ctx.arc(o + ex + 1, -9.5, 1.3, 0, 7); ctx.fill(); });
+    ctx.beginPath(); ctx.arc(ex, 3, 4, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+  }
+  if (g.gold) { ctx.fillStyle = C.light; star(20, -30, 5); }
+  if (face === 'stun') {
+    ctx.fillStyle = C.gold;
+    const base = reduced ? 0 : rt / 300;
+    for (let i = 0; i < 3; i++) {
+      const an = base + i * Math.PI * 2 / 3;
+      star(Math.cos(an) * 30, -38 + Math.sin(an) * 8, 6);
+    }
+  }
+  ctx.restore();
+}
+function render(rt){
+  const W = 480, H = LH, cy = lightY();
+  ctx.setTransform(dpr * S, 0, 0, dpr * S, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = C.night; ctx.fillRect(0, 0, W, H);
+  const fy = H * 0.8;
+  ctx.fillStyle = C.wall;
+  for (let i = 0; i < 4; i++) { rr(14 + i * 115, 16, 106, Math.max(20, fy - 30), 10); ctx.fill(); }
+  ctx.strokeStyle = 'rgba(245,247,255,.05)'; ctx.lineWidth = 1;
+  for (let i = 0; i < 4; i++) { rr(22 + i * 115, 24, 90, Math.max(10, fy - 46), 7); ctx.stroke(); }
+  ctx.fillStyle = 'rgba(124,111,240,.10)'; ctx.fillRect(0, fy, W, H - fy);
+  ctx.strokeStyle = 'rgba(124,111,240,.28)'; ctx.beginPath(); ctx.moveTo(0, fy); ctx.lineTo(W, fy); ctx.stroke();
+  ctx.strokeStyle = 'rgba(124,111,240,.12)';
+  for (let i = 0; i <= 6; i++) { const x = i * 80; ctx.beginPath(); ctx.moveTo(W / 2 + (x - W / 2) * 0.55, fy); ctx.lineTo(x + (x - W / 2) * 0.4, H); ctx.stroke(); }
+  ctx.fillStyle = 'rgba(27,30,59,.55)'; ctx.fillRect(0, 0, W, H);
+
+  const f = reduced ? 1 : (0.92 + 0.05 * Math.sin(rt / 370) + 0.03 * Math.sin(rt / 97 + 1.3));
+  let gr = ctx.createLinearGradient(0, H, 0, cy);
+  gr.addColorStop(0, 'rgba(255,233,168,.12)'); gr.addColorStop(1, 'rgba(255,233,168,0)');
+  ctx.fillStyle = gr;
+  ctx.beginPath(); ctx.moveTo(W / 2 - 30, H); ctx.lineTo(W / 2 + 30, H); ctx.lineTo(CX + R, cy); ctx.lineTo(CX - R, cy); ctx.closePath(); ctx.fill();
+  gr = ctx.createRadialGradient(CX, cy, 0, CX, cy, R);
+  gr.addColorStop(0, `rgba(255,233,168,${.52 * f})`);
+  gr.addColorStop(.7, `rgba(255,233,168,${.28 * f})`);
+  gr.addColorStop(1, `rgba(255,233,168,${.13 * f})`);
+  ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(CX, cy, R, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = `rgba(255,233,168,${.6 * f})`; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(CX, cy, R, 0, Math.PI * 2); ctx.stroke();
+
+  const playing = state === 'playing' && G;
+  const t = playing ? G.t : 0;
+  const ga = playing ? gaugeAt(t) : 0;
+  const target = playing && ga > 0 ? suckTarget() : null;
+  if (ga > 0) {
+    ctx.strokeStyle = C.violet; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(CX, cy, R + 7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ga); ctx.stroke();
+    ctx.lineWidth = 2.5;
+    for (let k = 0; k < 3; k++) {
+      ctx.globalAlpha = (reduced ? 0.35 : 0.55) * ga;
+      const a0 = reduced ? k * 2.1 : rt / 180 * (1 + k * 0.35) + k * 2.1;
+      ctx.beginPath(); ctx.arc(CX, cy, R * (0.3 + 0.22 * k) * (1 - 0.25 * ga), a0, a0 + 2.2); ctx.stroke();
+    }
+    ctx.globalAlpha = 1; ctx.lineCap = 'butt';
+  }
+
+  if (playing) {
+    for (const g of G.ghosts) {
+      const x = xAt(g, t);
+      // 気絶中は気絶した瞬間の bob で止める。すいこみの渦もこの位置から始まるので跳ばない
+      const bob = g.mode === 'stun' ? (reduced ? 0 : g.bobFreeze) : bobOf(g, rt);
+      const y = cy + g.dy + bob;
+      let alpha = Math.abs(x - CX) <= R ? 1 : 0.45, scale = 1, px = x, py = y;
+      if (g === target) {
+        if (reduced) alpha *= 1 - 0.65 * ga;
+        else {
+          const e = ga * ga, base = Math.atan2(y - cy, x - CX), ang = ga * Math.PI * 3;
+          const rad = (1 - e) * Math.hypot(x - CX, y - cy);
+          px = CX + Math.cos(base + ang) * rad; py = cy + Math.sin(base + ang) * rad;
+          scale = 1 - 0.55 * e;
+        }
+      }
+      const face = g.mode === 'stun' ? 'stun'
+        : (g.mode === 'flee' || (g.mul > 1 && t < g.mu)) ? 'scared' : 'normal';
+      drawGhost(px, py, scale, alpha, g, face, rt);
+    }
+  }
+
+  ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+  for (let i = fx.length - 1; i >= 0; i--) {
+    const e = fx[i], a = (rt - e.born) / e.life;
+    if (a >= 1) { fx.splice(i, 1); continue; }
+    ctx.globalAlpha = 1 - a;
+    if (e.kind === 'ring') {
+      ctx.strokeStyle = e.color; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(e.x, cy + e.dy, reduced ? R * 0.5 : 20 + 75 * a, 0, Math.PI * 2); ctx.stroke();
+    } else {
+      const yy = cy + e.dy - (reduced ? 0 : 28 * a);
+      ctx.font = `800 ${e.size}px ${FONT}`;
+      ctx.strokeStyle = C.night; ctx.lineWidth = 5; ctx.strokeText(e.text, e.x, yy);
+      ctx.fillStyle = e.color; ctx.fillText(e.text, e.x, yy);
+    }
+  }
+  ctx.globalAlpha = 1;
+
+  const fa = 1 - (rt - flashReal) / 280;
+  if (fa > 0) { ctx.fillStyle = `rgba(255,233,168,${(reduced ? .5 : .82) * fa})`; ctx.fillRect(0, 0, W, H); }
+}
+
+/* ---------- HUD ---------- */
+const hTime = $('#hTime'), hCatch = $('#hCatch'), hScore = $('#hScore'), cdEl = $('#cd'), gaugeEl = $('#gauge');
+function updateHud(){
+  const t = G ? G.t : 0;
+  hTime.textContent = Math.ceil(Math.max(0, LIMIT - t - 1e-9));
+  hCatch.textContent = G ? G.catches : 0;
+  hScore.textContent = G ? G.score : 0;
+  const playing = state === 'playing' && G;
+  const rem = playing && !DEMO ? Math.max(0, CD - (t - G.lastFlash)) : 0;
+  cdEl.style.width = (rem / CD * 100) + '%';
+  gaugeEl.style.width = (playing ? gaugeAt(t) * 100 : 0) + '%';
+}
+
+/* ---------- loop ---------- */
+function frame(){
+  const rt = performance.now();
+  if (state === 'playing') {
+    const now = gameT();
+    if (DEMO) {
+      runScript(now);
+      const nx = scriptIdx < SCRIPT.length ? SCRIPT[scriptIdx].t : Infinity;
+      advance(Math.min(now, nx));
+    } else if (hideAt == null) advance(now);
+  }
+  render(rt);
+  updateHud();
+  publish();
+  requestAnimationFrame(frame);
+}
+
+/* ---------- input ---------- */
+function bindPress(btn, fn){
+  btn.addEventListener('pointerdown', e => { if (e.button > 0) return; e.preventDefault(); fn(); });
+  btn.addEventListener('click', e => { if (e.detail === 0) fn(); });
+}
+const flashBtn = $('#flashBtn'), suckBtn = $('#suckBtn');
+bindPress(flashBtn, () => { if (!DEMO && state === 'playing') doFlash(gameT(), false); });
+suckBtn.addEventListener('pointerdown', e => {
+  if (e.button > 0) return;
+  e.preventDefault();
+  if (DEMO || state !== 'playing') return;
+  try { suckBtn.setPointerCapture(e.pointerId); } catch (err) {}
+  holdStart(gameT());
+});
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev =>
+  suckBtn.addEventListener(ev, () => { if (!DEMO) holdEnd(gameT()); }));
+suckBtn.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('pointerdown', e => { if (e.button > 0) return; e.preventDefault(); if (!DEMO && state === 'playing') doFlash(gameT(), false); });
+bindPress($('#startBtn'), tryStart);
+$('#title').addEventListener('pointerdown', e => { if (e.button > 0) return; tryStart(); });
+bindPress($('#retryBtn'), tryRestart);
+$('#mute').addEventListener('click', () => {
+  muted = !muted;
+  const m = $('#mute');
+  m.setAttribute('aria-pressed', String(muted));
+  m.setAttribute('aria-label', muted ? '音を出す' : '音を消す');
+  if (muted) stopSuck();
+});
+const isSpace = e => e.code === 'Space' || e.key === ' ';
+const isSuckKey = e => e.key === 's' || e.key === 'S' || e.key === 'ArrowDown' || (e.key === 'Enter' && e.target === suckBtn);
+addEventListener('keydown', e => {
+  if (isSpace(e)) {
+    e.preventDefault();
+    if (e.repeat || DEMO) return;
+    if (state === 'title') tryStart();
+    else if (state === 'playing') doFlash(gameT(), false);
+    else tryRestart();
+    return;
+  }
+  if (isSuckKey(e)) {
+    e.preventDefault();
+    if (e.repeat || DEMO) return;
+    if (state === 'playing') holdStart(gameT());
+  }
+});
+addEventListener('keyup', e => {
+  if (isSpace(e)) { e.preventDefault(); return; }
+  if (isSuckKey(e)) { e.preventDefault(); if (!DEMO) holdEnd(gameT()); }
+});
+// フォーカスを失うと keyup / pointerup を取りこぼすので、すいこみを離した扱いにする
+addEventListener('blur', () => { if (!DEMO && state === 'playing' && G && G.holding) holdEnd(gameT()); });
+document.addEventListener('visibilitychange', () => {
+  if (DEMO) return;
+  if (document.hidden) {
+    if (state === 'playing' && hideAt == null) {
+      if (G.holding) holdEnd(gameT());
+      hideAt = performance.now();
+    }
+  } else if (hideAt != null) {
+    pausedTotal += performance.now() - hideAt;
+    hideAt = null;
+  }
+});
+
+/* ---------- boot ---------- */
+publish();
+if (DEMO) { document.body.classList.add('demo'); startGame(); }
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
